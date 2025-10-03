@@ -1,53 +1,32 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
+ * App color palette for light and dark themes
  */
 
-import { Platform } from 'react-native';
-
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+const tintGold = '#CCA72F'; // rich gold
 
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
+    text: '#2C2C2C',            // dark text for contrast
+    background: '#F5F5DC',      // beige background
+    tint: tintGold,             // gold accents
+    icon: tintGold,             // icons in gold
+    border: '#C0C0C0',          // subtle grey border
+    card: '#FFFFFF',            // white cards on beige
+    mutedText: '#555555',       // subdued text
+    placeholder: '#888888',     // placeholder text in inputs
+    tabIconDefault: '#888888',
+    tabIconSelected: tintGold,
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
+    text: '#EAEAEA',            // light grey text
+    background: '#0D1B2A',      // deep dark blue
+    tint: tintGold,             // gold accents
+    icon: tintGold,             // icons in gold
+    border: '#333333',          // dark border
+    card: '#1B263B',            // slightly lighter dark blue card
+    mutedText: '#BBBBBB',       // muted text for dark mode
+    placeholder: '#666666',     // softer grey for placeholders
+    tabIconDefault: '#AAAAAA',
+    tabIconSelected: tintGold,
   },
 };
-
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    serif: "Georgia, 'Times New Roman', serif",
-    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
-    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-  },
-});
