@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 export const styles = StyleSheet.create({
   container: { flex: 1, padding: 16 },
 
-  topBarCard: { padding: 16, borderRadius: 12, marginBottom: 12, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 4, elevation: 3 },
+  topBarCard: { padding: 16, borderRadius: 12, marginBottom: 12, marginTop: 18, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 4, elevation: 3 },
   appTitle: { fontSize: 22, fontWeight: "700" },
 
   filterCard: { flexDirection: "row", alignItems: "center", borderRadius: 12, padding: 8, marginBottom: 12, shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 3, elevation: 2, justifyContent: "space-between" },
