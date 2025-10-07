@@ -12,7 +12,7 @@ export const styles = StyleSheet.create({
   segmentText: { fontSize: 14, fontWeight: "600" },
 
   dateNav: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
-  dateText: { fontSize: 14, marginHorizontal: 8, flexShrink: 1 },
+  dateText: { fontSize: 14, marginHorizontal: 8, flexShrink: 1, textAlign: "center" },
 
   totalCard: { padding: 16, borderRadius: 12, marginBottom: 16, alignItems: "center", shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 4, elevation: 3 },
   totalLabel: { fontSize: 16, fontWeight: "500", marginBottom: 4 },
@@ -20,15 +20,80 @@ export const styles = StyleSheet.create({
   totalText: { fontSize: 28, fontWeight: "bold" },
   totalAddBtn: { marginLeft: 10 },
 
-  categoryCard: { borderRadius: 12, padding: 12, marginBottom: 12, shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 3, elevation: 2 },
+  categoryCard: { borderRadius: 12, padding: 12, marginBottom: 12, shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 3, elevation: 2, overflow: "visible" },
   categoryHeader: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
   categoryName: { flex: 1, fontSize: 16, fontWeight: "600" },
   categoryAmountRow: { flexDirection: "row", alignItems: "center", marginRight: 8 },
   categoryAmount: { fontSize: 16, fontWeight: "600", marginRight: 6 },
 
-  dropdownWrapper: { position: "relative" },
-  dropdownMenu: { position: "absolute", top: 24, right: 0, borderRadius: 8, paddingVertical: 4, shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 5, elevation: 4, zIndex: 20 },
-  dropdownItem: { paddingVertical: 8, paddingHorizontal: 12 },
+dropdownWrapper: {
+  position: "relative",
+  overflow: "visible",
+  zIndex: 30,
+},
+
+dropdownMenu: {
+  position: "absolute",
+  top: 24,
+  right: 0,
+  minWidth: 120,
+  borderRadius: 8,
+  paddingVertical: 6,
+  backgroundColor: "#222",
+  shadowColor: "#000",
+  shadowOpacity: 0.25,
+  shadowRadius: 6,
+  elevation: 6,
+  zIndex: 999,
+  overflow: "visible",
+},
+
+dropdownItem: {
+  paddingVertical: 10,
+  paddingHorizontal: 14,
+  zIndex: 1000,
+},
+
+globalDropdown: {
+  position: "absolute",
+  zIndex: 9999, // 🧠 higher than any shadow or FAB
+  borderRadius: 8,
+  minWidth: 120,
+  paddingVertical: 6,
+  shadowColor: "#000",
+  shadowOpacity: 0.25,
+  shadowRadius: 6,
+  elevation: 10,
+},
+
+    totalRupee: {
+    fontSize: 28,
+    fontWeight: "bold",
+    marginRight: 4,
+  },
+
+  totalInput: {
+    fontSize: 28,
+    fontWeight: "bold",
+    textAlign: "center",
+    minWidth: 80,
+  },
+
+  categoryRupee: {
+    fontSize: 16,
+    fontWeight: "600",
+    marginRight: 2,
+  },
+
+  categoryAmountInput: {
+    width: 60,
+    borderBottomWidth: 1,
+    fontSize: 16,
+    fontWeight: "600",
+    textAlign: "right",
+    paddingVertical: 2,
+  },
+
 
   subtopicsWrapper: { marginTop: 6 },
   subtopicContainer: { marginTop: 6 },

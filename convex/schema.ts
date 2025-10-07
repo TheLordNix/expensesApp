@@ -1,4 +1,3 @@
-// convex/schema.ts
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
@@ -7,15 +6,10 @@ export default defineSchema({
     date: v.string(),
     category: v.string(),
     amount: v.number(),
-    subtopics: v.array(
+    payments: v.array(
       v.object({
         name: v.string(),
-        payments: v.array(
-          v.object({
-            name: v.string(),
-            amount: v.number(),
-          })
-        ),
+        amount: v.number(),
       })
     ),
   }),
@@ -23,16 +17,11 @@ export default defineSchema({
   defaults: defineTable({
     name: v.string(),       // category name
     amount: v.number(),     // default starting amount
-    subtopics: v.optional(  // can be empty
+    payments: v.optional(
       v.array(
         v.object({
           name: v.string(),
-          payments: v.array(
-            v.object({
-              name: v.string(),
-              amount: v.number(),
-            })
-          ),
+          amount: v.number(),
         })
       )
     ),
