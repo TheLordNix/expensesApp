@@ -1,5 +1,5 @@
 // src/screens/HomeScreen.tsx
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -36,25 +36,23 @@ export default function HomeScreen() {
 
   const [filterType, setFilterType] = useState<"Daily" | "Weekly" | "Monthly">("Daily");
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [dropdownOpen, setDropdownOpen] = useState<{
-    id: string | number;
-    x: number;
-    y: number;
-  } | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState<{ id: string | number; x: number; y: number } | null>(null);
 
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryIsDefault, setNewCategoryIsDefault] = useState(false);
 
+  const [localCategories, setLocalCategories] = useState<Category[]>([]);
+
+  // -------------------- Mutations --------------------
   const addCategoryMutation = useMutation(api.expenses.addCategory);
   const updateCategoryMutation = useMutation(api.expenses.updateCategory);
   const deleteCategoryMutation = useMutation(api.expenses.deleteCategory);
   const addPaymentMutation = useMutation(api.expenses.addPayment);
   const updatePaymentMutation = useMutation(api.expenses.updatePayment);
+  const ensureDefaultsMutation = useMutation(api.expenses.ensureDefaults);
 
-  // --------------------
-  // Compute date range
-  // --------------------
+  // -------------------- Compute date range --------------------
   function computeRange(date: Date) {
     const s = new Date(date);
     const e = new Date(date);
@@ -80,49 +78,57 @@ export default function HomeScreen() {
 
   const { start: startDate, end: endDate, sDate, eDate } = computeRange(selectedDate);
 
-  // --------------------
-  // Fetch from Convex
-  // --------------------
+  // -------------------- Fetch from Convex --------------------
   const expenses = useQuery(api.expenses.listByRange, { start: startDate, end: endDate }) ?? [];
 
-  // --------------------
-  // Build categories list
-  // --------------------
-  const categories: Category[] = useMemo(() => {
-    const mapped: Category[] = (expenses as any[]).map((e: any, expenseIndex: number) => ({
-      id: String(e._id),
-      name: e.category,
-      total: e.amount ?? 0,
-      payments: (e.payments ?? []).map((p: any, j: number) => ({
-        id: `${expenseIndex}-${j}`,
-        paymentIndex: j,
-        name: p.name,
-        amount: p.amount,
-      })),
-      isDefault: !!e.isDefault,
-    }));
+  // -------------------- Ensure default categories exist --------------------
+  useEffect(() => {
+    (async () => {
+      await ensureDefaultsMutation({ date: selectedDate.toISOString().split("T")[0] });
+    })();
+  }, [selectedDate]);
 
-    if (filterType === "Daily") return mapped;
+  // -------------------- Sync localCategories with DB --------------------
+  useEffect(() => {
+    if (expenses) {
+      const mapped: Category[] = (expenses as any[]).map((e: any, expenseIndex: number) => ({
+        id: String(e._id),
+        name: e.category,
+        total: (e.payments ?? []).reduce((sum: number, p: any) => sum + p.amount, e.amount ?? 0),
+        payments: (e.payments ?? []).map((p: any, j: number) => ({
+          id: `${expenseIndex}-${j}`,
+          paymentIndex: j,
+          name: p.name,
+          amount: p.amount,
+        })),
+        isDefault: !!e.isDefault,
+      }));
+      setLocalCategories(mapped);
+    }
+  }, [expenses]);
 
-    // Merge by category name for Weekly/Monthly
+  // -------------------- Derived data --------------------
+  const categories = useMemo(() => {
+    if (filterType === "Daily") return localCategories;
     const byName = new Map<string, Category>();
-    for (const cat of mapped) {
+    for (const cat of localCategories) {
       if (!byName.has(cat.name)) {
-        byName.set(cat.name, { ...cat, id: cat.name, payments: cat.payments.map(p => ({ ...p, paymentIndex: -1 })) });
+        byName.set(cat.name, { ...cat, id: cat.name, payments: [...cat.payments] });
       } else {
         const existing = byName.get(cat.name)!;
         existing.total += cat.total;
-        existing.payments.push(...cat.payments.map(p => ({ ...p, paymentIndex: -1 })));
+        existing.payments.push(...cat.payments);
       }
     }
     return Array.from(byName.values());
-  }, [expenses, filterType]);
+  }, [localCategories, filterType]);
 
   const totalExpenses = categories.reduce(
-    (sum, c) => sum + c.total + c.payments.reduce((pSum, p) => pSum + p.amount, 0),
+    (sum, c) => sum + c.total,
     0
   );
 
+  // -------------------- Date navigation --------------------
   const goPrev = () => {
     const d = new Date(selectedDate);
     if (filterType === "Daily") d.setDate(d.getDate() - 1);
@@ -130,6 +136,7 @@ export default function HomeScreen() {
     else d.setMonth(d.getMonth() - 1);
     setSelectedDate(d);
   };
+
   const goNext = () => {
     const d = new Date(selectedDate);
     if (filterType === "Daily") d.setDate(d.getDate() + 1);
@@ -138,54 +145,117 @@ export default function HomeScreen() {
     setSelectedDate(d);
   };
 
+  // -------------------- Add category --------------------
   const addNewCategory = async () => {
     if (!newCategoryName) return;
 
-    await addCategoryMutation({ date: selectedDate.toISOString(), name: newCategoryName });
+    // If default, let backend handle inserting it for today
+    if (newCategoryIsDefault) {
+      // Add the new category to the backend defaults so it appears every day
+      const newExpenseId = await addCategoryMutation({
+        date: selectedDate.toISOString().split("T")[0],
+        name: newCategoryName,
+        isDefault: true,
+      });
+
+      if (!newExpenseId) return;
+
+      // Add to local state so it shows immediately
+      setLocalCategories((prev) => [
+        ...prev,
+        { id: newExpenseId, name: newCategoryName, total: 0, payments: [], isDefault: true },
+      ]);
+    } else {
+      // Normal category for selected date
+      const newExpenseId = await addCategoryMutation({
+        date: selectedDate.toISOString().split("T")[0],
+        name: newCategoryName,
+        isDefault: false,
+      });
+
+      if (!newExpenseId) return;
+
+      setLocalCategories((prev) => [
+        ...prev,
+        { id: newExpenseId, name: newCategoryName, total: 0, payments: [], isDefault: false },
+      ]);
+    }
+
     setNewCategoryName("");
     setNewCategoryIsDefault(false);
     setShowAddCategory(false);
   };
 
+  // -------------------- Add payment --------------------
   const addPayment = async (catId: Id<"expenses"> | string) => {
-    if (typeof catId === "string" && filterType !== "Daily") {
-      const match = (expenses as any[]).find((e) => e.category === catId && !e.isDefault);
-      if (match) {
-        await addPaymentMutation({ expenseId: match._id, name: "New Payment", amount: 0 });
-        return;
-      } else {
-        Alert.alert("Cannot add payment", "Switch to Daily view to add.");
-        return;
-      }
-    }
-    await addPaymentMutation({ expenseId: catId as Id<"expenses">, name: "New Payment", amount: 0 });
+    await addPaymentMutation({
+      expenseId: catId as Id<"expenses">,
+      name: "New Payment",
+      amount: 0,
+    });
+
+    setLocalCategories((prev) =>
+      prev.map((cat) =>
+        cat.id === catId
+          ? {
+              ...cat,
+              payments: [
+                ...cat.payments,
+                {
+                  id: `${cat.id}-${cat.payments.length}`,
+                  name: "New Payment",
+                  amount: 0,
+                  paymentIndex: cat.payments.length,
+                },
+              ],
+              total: cat.total + 0, // initial payment zero
+            }
+          : cat
+      )
+    );
   };
 
+  // -------------------- Update payment --------------------
   const updatePayment = async (
     catId: Id<"expenses"> | string,
     paymentIndex: number,
     name: string,
     amount: number
   ) => {
-    if (typeof catId === "string" && filterType !== "Daily") {
-      const match = (expenses as any[]).find((e) => e.category === catId && !e.isDefault);
-      if (!match) {
-        Alert.alert("Cannot edit", "Switch to Daily view to edit this item.");
-        return;
-      }
-      await updatePaymentMutation({ expenseId: match._id, paymentIndex, name, amount });
-      return;
-    }
+    await updatePaymentMutation({
+      expenseId: catId as Id<"expenses">,
+      paymentIndex,
+      name,
+      amount,
+    });
 
-    await updatePaymentMutation({ expenseId: catId as Id<"expenses">, paymentIndex, name, amount });
+    // Recalculate total for the category
+    setLocalCategories((prev) =>
+      prev.map((cat) =>
+        cat.id === catId
+          ? {
+              ...cat,
+              payments: cat.payments.map((p, i) =>
+                i === paymentIndex ? { ...p, name, amount } : p
+              ),
+              total: cat.payments
+                .map((p, i) => (i === paymentIndex ? amount : p.amount))
+                .reduce((sum, a) => sum + a, 0),
+            }
+          : cat
+      )
+    );
   };
 
+  // -------------------- Render date label --------------------
   function renderDateLabel() {
     if (filterType === "Daily") return selectedDate.toDateString();
-    if (filterType === "Weekly") return `${sDate.toLocaleDateString()} - ${eDate.toLocaleDateString()}`;
+    if (filterType === "Weekly")
+      return `${sDate.toLocaleDateString()} - ${eDate.toLocaleDateString()}`;
     return selectedDate.toLocaleString("default", { month: "long", year: "numeric" });
   }
 
+  // -------------------- UI --------------------
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top bar */}
@@ -193,28 +263,35 @@ export default function HomeScreen() {
         <Text style={[styles.appTitle, { color: themeColors.text }]}>Expenditure Tracker</Text>
       </View>
 
-      {/* Inline filter bar */}
+      {/* Filter Bar */}
       <View style={[styles.filterCard, { backgroundColor: themeColors.card }]}>
         <View style={styles.segmentContainer}>
           {["Daily", "Weekly", "Monthly"].map((type) => (
             <TouchableOpacity
               key={type}
-              style={[styles.segmentButton, filterType === type && { backgroundColor: themeColors.tint }]}
+              style={[
+                styles.segmentButton,
+                filterType === type && { backgroundColor: themeColors.tint },
+              ]}
               onPress={() => setFilterType(type as any)}
             >
-              <Text style={[styles.segmentText, filterType === type ? { color: "#fff" } : { color: themeColors.text }]}>{type}</Text>
+              <Text
+                style={[
+                  styles.segmentText,
+                  filterType === type ? { color: "#fff" } : { color: themeColors.text },
+                ]}
+              >
+                {type}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
+
         <View style={styles.dateNav}>
           <TouchableOpacity onPress={goPrev}>
             <Ionicons name="chevron-back" size={22} color={themeColors.text} />
           </TouchableOpacity>
-          <Text
-            style={[styles.dateText, { color: themeColors.text }]}
-            numberOfLines={2}
-            adjustsFontSizeToFit
-          >
+          <Text style={[styles.dateText, { color: themeColors.text }]} numberOfLines={2}>
             {renderDateLabel()}
           </Text>
           <TouchableOpacity onPress={goNext}>
@@ -232,90 +309,17 @@ export default function HomeScreen() {
             style={[styles.totalInput, { color: themeColors.tint }]}
             keyboardType="numeric"
             value={String(totalExpenses)}
-            onChangeText={(text) => {
-              console.log("Total changed to:", text);
-            }}
+            editable={false}
           />
-          {/*<TouchableOpacity onPress={() => setShowAddCategory(true)} style={styles.totalAddBtn}>
-            <Ionicons name="add-circle-outline" size={22} color={themeColors.tint} />
-          </TouchableOpacity>*/}
         </View>
       </View>
 
-      {/* Global Dropdown with Outside Tap Close */}
-      {dropdownOpen && (
-        <>
-          {/* Transparent overlay behind dropdown */}
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => setDropdownOpen(null)}
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: "transparent",
-              zIndex: 9998,
-            }}
-          />
-
-          {/* Dropdown itself */}
-          <View
-            style={[
-              styles.globalDropdown,
-              {
-                top: dropdownOpen.y - 10,
-                left: dropdownOpen.x - 140,
-                backgroundColor: themeColors.card,
-                zIndex: 9999, // ensures it’s above overlay
-              },
-            ]}
-          >
-            <TouchableOpacity
-              onPress={async () => {
-                if (typeof dropdownOpen.id === "string" && filterType !== "Daily") {
-                  Alert.alert("Edit not available", "Switch to Daily view to edit.");
-                  return;
-                }
-                await updateCategoryMutation({
-                  id: dropdownOpen.id as Id<"expenses">,
-                  name: "Edit",
-                });
-                setDropdownOpen(null);
-              }}
-              style={styles.dropdownItem}
-            >
-              <Text style={{ color: themeColors.text }}>Edit</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={async () => {
-                if (typeof dropdownOpen.id === "string" && filterType !== "Daily") {
-                  Alert.alert("Delete not available", "Switch to Daily view to delete.");
-                  return;
-                }
-                await deleteCategoryMutation({ id: dropdownOpen.id as Id<"expenses"> });
-                setDropdownOpen(null);
-              }}
-              style={styles.dropdownItem}
-            >
-              <Text style={{ color: "red" }}>Delete</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => setDropdownOpen(null)} style={styles.dropdownItem}>
-              <Text style={{ color: themeColors.text }}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </>
-      )}
-
-      {/* Categories */}
+      {/* Categories List */}
       <FlatList
         data={categories}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={{ paddingBottom: 140 }}
-        removeClippedSubviews={false} // 👈 Important fix for dropdown visibility
+        removeClippedSubviews={false}
         renderItem={({ item: category }) => (
           <View style={[styles.categoryCard, { backgroundColor: themeColors.card }]}>
             <View style={styles.categoryHeader}>
@@ -324,7 +328,6 @@ export default function HomeScreen() {
                 {category.isDefault ? " • default" : ""}
               </Text>
 
-              {/* Total with ₹ symbol */}
               <View style={styles.categoryAmountRow}>
                 <Text style={[styles.categoryRupee, { color: themeColors.tint }]}>₹</Text>
                 <TextInput
@@ -334,13 +337,10 @@ export default function HomeScreen() {
                   ]}
                   keyboardType="numeric"
                   value={String(category.total)}
-                  onChangeText={(text) => {
-                    console.log(`Category ${category.name} total changed to:`, text);
-                  }}
+                  editable={false}
                 />
               </View>
 
-              {/* Fixed Dropdown */}
               <View style={styles.dropdownWrapper}>
                 <TouchableOpacity
                   onPress={(event) => {
@@ -354,7 +354,7 @@ export default function HomeScreen() {
             </View>
 
             {/* Payments */}
-            {category.payments.map((p, i) => (
+            {category.payments.map((p) => (
               <View key={p.id} style={styles.paymentRow}>
                 <TextInput
                   placeholder="For / Paid to"
@@ -364,13 +364,9 @@ export default function HomeScreen() {
                     { color: themeColors.text, borderColor: themeColors.border },
                   ]}
                   value={p.name}
-                  onChangeText={(text) => {
-                    if (filterType !== "Daily" || (p.paymentIndex ?? -1) < 0) {
-                      Alert.alert("Cannot edit", "Switch to Daily view to edit this item.");
-                      return;
-                    }
-                    updatePayment(category.id, p.paymentIndex!, text, p.amount);
-                  }}
+                  onChangeText={(text) =>
+                    updatePayment(category.id, p.paymentIndex!, text, p.amount)
+                  }
                 />
                 <TextInput
                   placeholder="₹"
@@ -380,14 +376,10 @@ export default function HomeScreen() {
                     styles.paymentAmount,
                     { color: themeColors.text, borderColor: themeColors.border },
                   ]}
-                  value={p.amount.toString()}
-                  onChangeText={(text) => {
-                    if (filterType !== "Daily" || (p.paymentIndex ?? -1) < 0) {
-                      Alert.alert("Cannot edit", "Switch to Daily view to edit this item.");
-                      return;
-                    }
-                    updatePayment(category.id, p.paymentIndex!, p.name, parseFloat(text) || 0);
-                  }}
+                  value={String(p.amount)}
+                  onChangeText={(text) =>
+                    updatePayment(category.id, p.paymentIndex!, p.name, parseFloat(text) || 0)
+                  }
                 />
               </View>
             ))}
@@ -414,7 +406,7 @@ export default function HomeScreen() {
         <Ionicons name="add" size={28} color="#fff" />
       </TouchableOpacity>
 
-      {/* Add Category Input */}
+      {/* Add Category Popup */}
       {showAddCategory && (
         <View style={[styles.addCategoryCard, { backgroundColor: themeColors.card }]}>
           <TextInput
@@ -427,7 +419,7 @@ export default function HomeScreen() {
           <View style={styles.addCategoryOptions}>
             <TouchableOpacity
               style={[styles.defaultToggle, newCategoryIsDefault && { backgroundColor: themeColors.tint }]}
-              onPress={() => setNewCategoryIsDefault(v => !v)}
+              onPress={() => setNewCategoryIsDefault((v) => !v)}
             >
               <Text style={newCategoryIsDefault ? { color: "#fff" } : { color: themeColors.text }}>
                 {newCategoryIsDefault ? "Default (visible every day)" : "Make default"}

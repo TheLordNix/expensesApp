@@ -1,7 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 
-type Payment = { name: string; amount: number };
+type Payment = { name: string; amount: number; date: string };
 type Expense = {
   _id: string;
   _creationTime: number;
@@ -12,7 +12,7 @@ type Expense = {
 };
 
 // ------------------------
-// Queries
+// Queries (unchanged)
 // ------------------------
 export const listByRange = query({
   args: { start: v.string(), end: v.string() },
@@ -28,17 +28,7 @@ export const listByRange = query({
       isDefault: false,
     }));
 
-    const defaultCats = ["Food", "Travel", "Shopping", "Other"];
-    const mappedDefaults = defaultCats.map((name, idx) => ({
-      _id: `default-${idx}`,
-      date: args.start,
-      category: name,
-      amount: 0,
-      payments: [],
-      isDefault: true,
-    }));
-
-    return [...mappedExpenses, ...mappedDefaults];
+    return mappedExpenses;
   },
 });
 
@@ -46,14 +36,36 @@ export const listByRange = query({
 // Mutations: Categories
 // ------------------------
 export const addCategory = mutation({
-  args: { date: v.string(), name: v.string() },
+  args: {
+    date: v.string(),
+    name: v.string(),
+    isDefault: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
-    await ctx.db.insert("expenses", {
-      date: args.date,
+    // Normalize the date to YYYY-MM-DD (avoid time-based mismatches)
+    const dateOnly = args.date.split("T")[0];
+
+    // If it's a new "default" category, store it in the defaults table
+    if (args.isDefault) {
+      const exists = await ctx.db
+        .query("defaults")
+        .filter(q => q.eq(q.field("name"), args.name))
+        .first();
+      if (!exists) {
+        await ctx.db.insert("defaults", { name: args.name, amount: 0, payments: [] });
+      }
+    }
+
+    // Add the expense for the specific date
+    const expenseId = await ctx.db.insert("expenses", {
+      date: dateOnly,
       category: args.name,
       amount: 0,
       payments: [],
+      isDefault: args.isDefault ?? false,
     });
+
+    return expenseId;
   },
 });
 
@@ -75,24 +87,39 @@ export const deleteCategory = mutation({
 // Mutations: Payments
 // ------------------------
 export const addPayment = mutation({
-  args: { expenseId: v.id("expenses"), name: v.string(), amount: v.number() },
+  args: {
+    expenseId: v.id("expenses"),
+    name: v.string(),
+    amount: v.number(),
+  },
   handler: async (ctx, args) => {
     const expense = await ctx.db.get(args.expenseId);
     if (!expense) return;
 
-    const payments = [...(expense.payments ?? []), { name: args.name, amount: args.amount }];
+    const newPayment = {
+      name: args.name,
+      amount: args.amount,
+      date: new Date().toISOString(),
+    };
+
+    const payments = [...(expense.payments ?? []), newPayment];
     await ctx.db.patch(args.expenseId, { payments });
   },
 });
 
 export const updatePayment = mutation({
-  args: { expenseId: v.id("expenses"), paymentIndex: v.number(), name: v.string(), amount: v.number() },
+  args: {
+    expenseId: v.id("expenses"),
+    paymentIndex: v.number(),
+    name: v.string(),
+    amount: v.number(),
+  },
   handler: async (ctx, args) => {
     const expense = await ctx.db.get(args.expenseId);
     if (!expense?.payments) return;
 
     const payments = [...expense.payments];
-    payments[args.paymentIndex] = { name: args.name, amount: args.amount };
+    payments[args.paymentIndex] = { ...payments[args.paymentIndex], name: args.name, amount: args.amount };
     await ctx.db.patch(args.expenseId, { payments });
   },
 });
@@ -106,5 +133,42 @@ export const deletePayment = mutation({
     const payments = [...expense.payments];
     payments.splice(args.paymentIndex, 1);
     await ctx.db.patch(args.expenseId, { payments });
+  },
+});
+
+// ------------------------
+// Ensure default categories exist
+// ------------------------
+export const ensureDefaults = mutation({
+  args: { date: v.string() },
+  handler: async (ctx, args) => {
+    const dateOnly = args.date.split("T")[0]; // Normalize date
+
+    // Built-in defaults (always exist)
+    const builtInDefaults = ["Food", "Travel", "Shopping", "Other"];
+
+    // User-added defaults from the "defaults" table
+    const userDefaults = (await ctx.db.query("defaults").collect()).map(d => d.name);
+
+    // Combine both
+    const allDefaults = [...builtInDefaults, ...userDefaults];
+
+    // Existing categories for that date
+    const existing = await ctx.db.query("expenses")
+      .filter(q => q.eq(q.field("date"), dateOnly))
+      .collect();
+
+    // Insert any that are missing
+    for (const name of allDefaults) {
+      if (!existing.find(e => e.category === name)) {
+        await ctx.db.insert("expenses", {
+          date: dateOnly,
+          category: name,
+          amount: 0,
+          payments: [],
+          isDefault: true,
+        });
+      }
+    }
   },
 });
