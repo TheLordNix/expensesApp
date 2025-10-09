@@ -26,74 +26,16 @@ export const styles = StyleSheet.create({
   categoryAmountRow: { flexDirection: "row", alignItems: "center", marginRight: 8 },
   categoryAmount: { fontSize: 16, fontWeight: "600", marginRight: 6 },
 
-dropdownWrapper: {
-  position: "relative",
-  overflow: "visible",
-  zIndex: 30,
-},
+  dropdownWrapper: { position: "relative", overflow: "visible", zIndex: 30},
+  dropdownMenu: { position: "absolute", top: 24, right: 0, minWidth: 120, borderRadius: 8, paddingVertical: 6, backgroundColor: "#222", shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 6, elevation: 6, zIndex: 999, overflow: "visible"},
+  dropdownItem: { paddingVertical: 10, paddingHorizontal: 14, zIndex: 1000},
+  globalDropdown: { position: "absolute", zIndex: 9999, borderRadius: 8, minWidth: 120, paddingVertical: 6, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 6, elevation: 10},
 
-dropdownMenu: {
-  position: "absolute",
-  top: 24,
-  right: 0,
-  minWidth: 120,
-  borderRadius: 8,
-  paddingVertical: 6,
-  backgroundColor: "#222",
-  shadowColor: "#000",
-  shadowOpacity: 0.25,
-  shadowRadius: 6,
-  elevation: 6,
-  zIndex: 999,
-  overflow: "visible",
-},
+  totalRupee: { fontSize: 28, fontWeight: "bold", marginRight: 4},
+  totalInput: { fontSize: 28, fontWeight: "bold", textAlign: "center", minWidth: 80},
 
-dropdownItem: {
-  paddingVertical: 10,
-  paddingHorizontal: 14,
-  zIndex: 1000,
-},
-
-globalDropdown: {
-  position: "absolute",
-  zIndex: 9999, // 🧠 higher than any shadow or FAB
-  borderRadius: 8,
-  minWidth: 120,
-  paddingVertical: 6,
-  shadowColor: "#000",
-  shadowOpacity: 0.25,
-  shadowRadius: 6,
-  elevation: 10,
-},
-
-    totalRupee: {
-    fontSize: 28,
-    fontWeight: "bold",
-    marginRight: 4,
-  },
-
-  totalInput: {
-    fontSize: 28,
-    fontWeight: "bold",
-    textAlign: "center",
-    minWidth: 80,
-  },
-
-  categoryRupee: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginRight: 2,
-  },
-
-  categoryAmountInput: {
-    width: 60,
-    borderBottomWidth: 1,
-    fontSize: 16,
-    fontWeight: "600",
-    textAlign: "right",
-    paddingVertical: 2,
-  },
-
+  categoryRupee: { fontSize: 16, fontWeight: "600", marginRight: 2},
+  categoryAmountInput: { width: 60, borderBottomWidth: 1, fontSize: 16, fontWeight: "600", textAlign: "right", paddingVertical: 2},
 
   subtopicsWrapper: { marginTop: 6 },
   subtopicContainer: { marginTop: 6 },
@@ -113,4 +55,11 @@ globalDropdown: {
   addCategoryOptions: { marginTop: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   defaultToggle: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1 },
   addCategoryButton: { marginTop: 0, padding: 10, borderRadius: 8, alignItems: "center" },
+
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", alignItems: "center",},
+  modalCard: { width: "80%", padding: 20, borderRadius: 12},
+  modalTitle: { fontSize: 16, marginBottom: 10},
+  modalInput: { borderWidth: 1, borderRadius: 8, padding: 8},
+  modalBtnRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 15},
+  modalBtn: { marginLeft: 15},
 });
