@@ -23,10 +23,14 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
         }}
       />
+
+      {/* Keep the route but hide its tab button so the tabbar only shows Home */}
       <Tabs.Screen
         name="explore"
         options={{
           title: 'Explore',
+          // hide from the tab bar while preserving the route/layout
+          tabBarButton: () => null,
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
         }}
       />
